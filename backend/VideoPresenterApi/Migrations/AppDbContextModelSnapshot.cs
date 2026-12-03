@@ -186,6 +186,11 @@ namespace VideoPresenterApi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsRoot")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Login")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -196,12 +201,31 @@ namespace VideoPresenterApi.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<bool>("TemporaryPassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Login")
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("VideoPresenterApi.Models.UserPermission", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Permission")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("UserId", "Permission");
+
+                    b.ToTable("UserPermissions", (string)null);
                 });
 
             modelBuilder.Entity("VideoPresenterApi.Models.MediaItem", b =>
@@ -260,6 +284,15 @@ namespace VideoPresenterApi.Migrations
                     b.Navigation("Device");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("VideoPresenterApi.Models.UserPermission", b =>
+                {
+                    b.HasOne("VideoPresenterApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VideoPresenterApi.Models.Playlist", b =>

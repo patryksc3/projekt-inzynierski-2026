@@ -1,9 +1,10 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using VideoPresenterApi.Configuration;
 using VideoPresenterApi.Contracts;
+using VideoPresenterApi.Models;
+using VideoPresenterApi.Security;
 using VideoPresenterApi.Services;
 
 namespace VideoPresenterApi.Controllers;
@@ -16,21 +17,18 @@ public sealed class DevicesController(
     IOptions<DevicePairingSettings> pairingSettings) : ControllerBase
 {
     [Authorize]
+    [RequirePermission(Permission.DevicesView)]
     [HttpGet("get-all-devices", Name = "GetAllDevices")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetAllDevices(CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var devices = await devicesService.GetAllAsync(cancellationToken);
         return Ok(devices);
     }
 
     [Authorize]
+    [RequirePermission(Permission.DevicesManage)]
     [HttpPost("create", Name = "CreateDevice")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -38,17 +36,13 @@ public sealed class DevicesController(
         CreateDeviceRequest request,
         CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var device = await devicesService.CreateAsync(request.Name, cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, new { device.Id, device.Name });
     }
 
     [Authorize]
+    [RequirePermission(Permission.DevicesManage)]
     [HttpPost("get-pair-code", Name = "GetDevicePairCode")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -57,11 +51,6 @@ public sealed class DevicesController(
         GetPairCodeRequest request,
         CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var pairCode = await devicesService.CreatePairCodeAsync(request.DeviceId, cancellationToken);
         if (pairCode is null)
         {
@@ -110,8 +99,4 @@ public sealed class DevicesController(
 
         return Ok(jwtTokenService.CreateAccessToken(device));
     }
-
-    private bool IsUserToken() =>
-        User.Identity?.IsAuthenticated == true &&
-        User.FindFirstValue("token_type") == "user";
 }

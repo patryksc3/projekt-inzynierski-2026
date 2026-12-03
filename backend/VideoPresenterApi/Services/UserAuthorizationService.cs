@@ -26,7 +26,8 @@ public class UserAuthorizationService(
 
         var user = new User
         {
-            Login = login.Trim()
+            Login = login.Trim(),
+            IsRoot = true
         };
         user.PasswordHash = passwordHasher.HashPassword(user, password);
 
@@ -34,6 +35,25 @@ public class UserAuthorizationService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return user;
+    }
+
+    public async Task<bool> ChangePasswordAsync(
+        Guid userId,
+        string oldPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await dbContext.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null ||
+            passwordHasher.VerifyHashedPassword(user, user.PasswordHash, oldPassword) == PasswordVerificationResult.Failed)
+        {
+            return false;
+        }
+
+        user.PasswordHash = passwordHasher.HashPassword(user, newPassword);
+        user.TemporaryPassword = false;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<User?> AuthenticateAsync(

@@ -6,6 +6,7 @@ namespace VideoPresenterApi.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<MediaItem> MediaItems => Set<MediaItem>();
     public DbSet<Playlist> Playlists => Set<Playlist>();
@@ -27,6 +28,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         user.Property(u => u.PasswordHash)
             .HasMaxLength(512)
             .IsRequired();
+
+        user.Property(u => u.IsRoot).HasDefaultValue(false);
+        user.Property(u => u.TemporaryPassword).HasDefaultValue(false);
+
+        var userPermission = modelBuilder.Entity<UserPermission>();
+        userPermission.ToTable("UserPermissions");
+        userPermission.HasKey(p => new { p.UserId, p.Permission });
+        userPermission.Property(p => p.Permission).HasConversion<string>().HasMaxLength(32);
+        userPermission.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
 
         var device = modelBuilder.Entity<Device>();
 
