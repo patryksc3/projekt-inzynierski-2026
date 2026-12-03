@@ -1,4 +1,5 @@
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -9,9 +10,13 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
 import mpv
 import requests
+import urllib3
 import urllib3.util.connection as urllib3_cn
+
+from heartbeat import HeartbeatMonitor
 
 urllib3_cn.HAS_IPV6 = False
 
@@ -25,6 +30,7 @@ API_ORIGIN = os.getenv("RPI_API_ORIGIN", "https://localhost:7169").rstrip("/")
 PAIR_ENDPOINT = f"{API_ORIGIN}/api/devices/get-credentials"
 LOGIN_ENDPOINT = f"{API_ORIGIN}/api/devices/login"
 SYNC_ENDPOINT = os.getenv("RPI_SYNC_URL", f"{API_ORIGIN}/api/schedules/device")
+HEARTBEAT_ENDPOINT = f"{API_ORIGIN}/api/devices/heartbeat"
 
 USE_MOCK_API = os.getenv("RPI_USE_MOCK", "true").lower() == "true"
 SYNC_INTERVAL_SEC = 15
@@ -43,6 +49,18 @@ def normalize_media_type(raw_type: str | None, filename: str) -> str:
     if Path(filename).suffix.lower() in VIDEO_EXTENSIONS:
         return "video"
     return "image"
+
+
+def extract_device_id_from_jwt(token: str) -> str:
+    payload_b64 = token.split(".")[1]
+    payload_b64 += "=" * (-len(payload_b64) % 4)
+    payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
+    return (
+        payload.get("sub")
+        or payload.get("deviceId")
+        or payload.get("nameid")
+        or "unknown-device"
+    )
 
 
 def parse_iso_utc(value: str | None) -> datetime | None:
@@ -102,7 +120,7 @@ class DeviceAuthManager:
                 PAIR_ENDPOINT,
                 json={"pairCode": pair_code.strip()},
                 timeout=10,
-                verify=self.verify_ssl
+                verify=self.verify_ssl,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -125,7 +143,7 @@ class DeviceAuthManager:
                 LOGIN_ENDPOINT,
                 json={"password": password},
                 timeout=10,
-                verify=self.verify_ssl
+                verify=self.verify_ssl,
             )
 
             if resp.status_code in (401, 403):
@@ -140,7 +158,16 @@ class DeviceAuthManager:
                 if isinstance(data, str):
                     token = data.strip()
                 elif isinstance(data, dict):
-                    for key in ("token", "accessToken", "jwt", "jwtToken", "deviceToken", "Token", "AccessToken", "access_token"):
+                    for key in (
+                        "token",
+                        "accessToken",
+                        "jwt",
+                        "jwtToken",
+                        "deviceToken",
+                        "Token",
+                        "AccessToken",
+                        "access_token",
+                    ):
                         if isinstance(data.get(key), str) and data.get(key):
                             token = data[key].strip()
                             break
@@ -279,7 +306,7 @@ class LocalDatabase:
                     sched["starts_at"],
                     sched["ends_at"],
                     sched.get("playlist_id", ""),
-                    sched.get("playlist_name", "")
+                    sched.get("playlist_name", ""),
                 ))
                 for pos, item in enumerate(sched["items"]):
                     cursor.execute("""
@@ -308,19 +335,20 @@ class LocalDatabase:
             _, active_id, active_label = active_candidates[0]
 
             cursor.execute("""
-                SELECT s.position, m.filename, m.local_path, m.media_type, s.duration_sec
-                FROM schedule_items s
-                JOIN media_files m ON s.file_id = m.file_id
-                WHERE s.schedule_id = ?
-                ORDER BY s.position ASC
-            """, (active_id,))
+                            SELECT s.position, m.file_id, m.filename, m.local_path, m.media_type, s.duration_sec
+                            FROM schedule_items s
+                            JOIN media_files m ON s.file_id = m.file_id
+                            WHERE s.schedule_id = ?
+                            ORDER BY s.position ASC
+                        """, (active_id,))
             items = [
                 {
                     "position": r[0],
-                    "filename": r[1],
-                    "local_path": r[2],
-                    "media_type": r[3],
-                    "duration_sec": r[4]
+                    "file_id": r[1],
+                    "filename": r[2],
+                    "local_path": r[3],
+                    "media_type": r[4],
+                    "duration_sec": r[5],
                 }
                 for r in cursor.fetchall()
             ]
@@ -407,7 +435,7 @@ class CacheManager:
                 filename=filename,
                 local_path=str(target_path),
                 sha256=actual_sha256,
-                media_type=media_type
+                media_type=media_type,
             )
             print(f"[CACHE] Zapisano w lokalnym cache: {filename} (SHA-256: {actual_sha256[:12]}...)")
             return True
@@ -433,7 +461,7 @@ class SyncAgent(threading.Thread):
         cache: CacheManager,
         auth: DeviceAuthManager,
         use_mock: bool,
-        interval: int = 15
+        interval: int = 15,
     ):
         super().__init__(daemon=True)
         self.db = db
@@ -456,7 +484,7 @@ class SyncAgent(threading.Thread):
                         "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Fronalpstock_big.jpg/1280px-Fronalpstock_big.jpg",
                         "media_type": "image",
                         "duration_sec": 4,
-                        "sha256": None
+                        "sha256": None,
                     },
                     {
                         "file_id": "img_2",
@@ -464,7 +492,7 @@ class SyncAgent(threading.Thread):
                         "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Camponotus_flavomarginatus_ant.jpg/1280px-Camponotus_flavomarginatus_ant.jpg",
                         "media_type": "image",
                         "duration_sec": 4,
-                        "sha256": None
+                        "sha256": None,
                     },
                     {
                         "file_id": "img_3",
@@ -472,9 +500,9 @@ class SyncAgent(threading.Thread):
                         "url": "https://www.w3schools.com/css/img_5terre.jpg",
                         "media_type": "image",
                         "duration_sec": 4,
-                        "sha256": None
-                    }
-                ]
+                        "sha256": None,
+                    },
+                ],
             }
             with open(MOCK_MANIFEST_PATH, "w", encoding="utf-8") as f:
                 json.dump(sample_manifest, f, indent=4, ensure_ascii=False)
@@ -530,7 +558,7 @@ class SyncAgent(threading.Thread):
                     "ends_at": "2099-12-31T23:59:59+00:00",
                     "playlist_id": "mock_playlist",
                     "playlist_name": payload.get("playlist_name", "Mock"),
-                    "raw_items": payload["items"]
+                    "raw_items": payload["items"],
                 }
             ]
 
@@ -560,7 +588,7 @@ class SyncAgent(threading.Thread):
                 "ends_at": ends_at,
                 "playlist_id": str(playlist.get("id") or ""),
                 "playlist_name": playlist.get("name") or "",
-                "raw_items": sorted_items
+                "raw_items": sorted_items,
             })
         return normalized
 
@@ -622,7 +650,7 @@ class SyncAgent(threading.Thread):
                     "url": raw_item.get("url") or raw_item.get("downloadUrl") or f"{API_ORIGIN}/api/media/{file_id}/content",
                     "media_type": media_type,
                     "duration_sec": duration_val,
-                    "sha256": raw_item.get("sha256")
+                    "sha256": raw_item.get("sha256"),
                 }
 
                 if self.cache.ensure_file_cached(item):
@@ -637,7 +665,7 @@ class SyncAgent(threading.Thread):
                     "ends_at": sched["ends_at"],
                     "playlist_id": sched["playlist_id"],
                     "playlist_name": sched["playlist_name"],
-                    "items": ready_items
+                    "items": ready_items,
                 })
 
         self.db.replace_schedules(ready_schedules)
@@ -656,6 +684,8 @@ class MediaPlayerEngine:
         self.db = db
         self._file_loaded_event = threading.Event()
         self._eof_event = threading.Event()
+        self._current_media_lock = threading.Lock()
+        self._current_media_id: str | None = None
 
         self.player = mpv.MPV(
             vo="gpu",
@@ -668,7 +698,7 @@ class MediaPlayerEngine:
             keep_open_pause="no",
             terminal=True,
             input_terminal=True,
-            msg_level="all=no"
+            msg_level="all=no",
         )
 
         @self.player.event_callback("file-loaded")
@@ -686,6 +716,14 @@ class MediaPlayerEngine:
             os.system("stty sane")
             os._exit(0)
 
+    def _set_current_media_id(self, media_id: str | None) -> None:
+        with self._current_media_lock:
+            self._current_media_id = media_id
+
+    def get_current_media_id(self) -> str | None:
+        with self._current_media_lock:
+            return self._current_media_id
+
     def play_from_cache_loop(self):
         print("[PLAYER] Start odtwarzania z lokalnego cache SQLite. Naciśnij 'q' lub Ctrl+C, aby zakończyć.")
         waiting_logged = False
@@ -694,6 +732,7 @@ class MediaPlayerEngine:
                 active_id, active_label, playlist = self.db.get_active_schedule_playlist()
 
                 if not playlist:
+                    self._set_current_media_id(None)
                     if not waiting_logged:
                         print("[PLAYER] Brak aktywnego harmonogramu lub oczekiwanie na pobranie plików...")
                         self.player.command("stop")
@@ -726,8 +765,12 @@ class MediaPlayerEngine:
                     self.player.pause = False
 
                     if not self._file_loaded_event.wait(timeout=5):
+                        self._set_current_media_id(None)
                         print(f"[PLAYER] Pominięto nieodpowiadający plik: {item['filename']}")
                         continue
+
+                    # Ustawia ID zarówno dla wideo, jak i dla zdjęcia
+                    self._set_current_media_id(item["file_id"])
 
                     if media_type == "image":
                         time.sleep(max(1, int(duration)))
@@ -736,9 +779,12 @@ class MediaPlayerEngine:
                             if self.player.eof_reached or self.player.idle_active:
                                 break
 
+                    self._set_current_media_id(None)
+
         except KeyboardInterrupt:
             print("\n[PLAYER] Przerwano działanie przez użytkownika (Ctrl+C).")
         finally:
+            self._set_current_media_id(None)
             self.stop()
 
     def stop(self):
@@ -752,6 +798,9 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", help="Wymuś komunikację z prawdziwym VideoPresenter API zamiast mock_manifest.json")
     parser.add_argument("--insecure", action="store_true", help="Pomiń weryfikację certyfikatu SSL (dla lokalnego HTTPS self-signed)")
     args = parser.parse_args()
+
+    if args.insecure:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
     use_mock_mode = USE_MOCK_API and not args.live and not args.pair_code
     auth_manager = DeviceAuthManager(CREDENTIALS_FILE, verify_ssl=not args.insecure)
@@ -783,4 +832,27 @@ if __name__ == "__main__":
     agent.start()
 
     player_engine = MediaPlayerEngine(database)
-    player_engine.play_from_cache_loop()
+
+    token = auth_manager._jwt_token
+    device_id = (
+        extract_device_id_from_jwt(token)
+        if token
+        else ("mock-device" if use_mock_mode else "offline-device")
+    )
+    heartbeat = HeartbeatMonitor(
+        device_id=device_id,
+        max_entries=60,
+        interval_seconds=1.0,
+        report_url=None if use_mock_mode else HEARTBEAT_ENDPOINT,
+        headers_provider=lambda force: auth_manager.get_headers(include_auth=True, force_refresh=force),
+        verify_ssl=auth_manager.verify_ssl,
+        current_media_id_provider=player_engine.get_current_media_id,
+    )
+    heartbeat.start()
+    print(f"[HEARTBEAT] Uruchomiono monitoring urządzenia: {device_id}")
+
+    try:
+        player_engine.play_from_cache_loop()
+    finally:
+        agent.running = False
+        heartbeat.stop()
