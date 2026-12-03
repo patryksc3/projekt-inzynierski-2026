@@ -23,6 +23,7 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.Configure<DevicePairingSettings>(builder.Configuration.GetSection(DevicePairingSettings.SectionName));
 builder.Services.AddSingleton<IDevicePairCodeStore, DevicePairCodeStore>();
+builder.Services.AddSingleton<IHeartbeatStore, InMemoryHeartbeatStore>();
 builder.Services.AddScoped<IPasswordHasher<Device>, PasswordHasher<Device>>();
 builder.Services.AddScoped<IDevicesService, DevicesService>();
 builder.Services.AddScoped<IPlaylistsService, PlaylistsService>();
