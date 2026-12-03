@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using VideoPresenterApi.Contracts;
+using VideoPresenterApi.Models;
+using VideoPresenterApi.Security;
 using VideoPresenterApi.Services;
 
 namespace VideoPresenterApi.Controllers;
@@ -10,8 +12,11 @@ namespace VideoPresenterApi.Controllers;
 [ApiController]
 [Route("api/media")]
 [Authorize]
-public sealed class MediaController(IMediaService mediaService) : ControllerBase
+public sealed class MediaController(
+    IMediaService mediaService,
+    IUserPermissionService permissionService) : ControllerBase
 {
+    [RequirePermission(Permission.MediaManage, Permission.MediaView)]
     [HttpPost(Name = "UploadMedia")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MediaItemResponse), StatusCodes.Status201Created)]
@@ -33,43 +38,31 @@ public sealed class MediaController(IMediaService mediaService) : ControllerBase
         };
     }
 
+    [RequirePermission(Permission.MediaView)]
     [HttpGet(Name = "GetAllMedia")]
     [ProducesResponseType(typeof(IEnumerable<MediaItemResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var items = await mediaService.GetAllAsync(cancellationToken);
         return Ok(items.Select(MediaItemResponse.From));
     }
 
+    [RequirePermission(Permission.MediaView)]
     [HttpGet("{id:guid}", Name = "GetMedia")]
     [ProducesResponseType(typeof(MediaItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var item = await mediaService.GetAsync(id, cancellationToken);
         return item is null ? NotFound() : Ok(MediaItemResponse.From(item));
     }
 
+    [RequirePermission(Permission.MediaManage, Permission.MediaView)]
     [HttpDelete("{id:guid}", Name = "DeleteMedia")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        if (!IsUserToken())
-        {
-            return Forbid();
-        }
-
         var result = await mediaService.DeleteAsync(id, cancellationToken);
         if (!result.Found)
         {
@@ -92,7 +85,15 @@ public sealed class MediaController(IMediaService mediaService) : ControllerBase
     public async Task<IActionResult> GetContent(Guid id, CancellationToken cancellationToken)
     {
         var tokenType = User.FindFirstValue("token_type");
-        if (tokenType is not ("user" or "device"))
+        if (tokenType == "user")
+        {
+            if (!Guid.TryParse(User.FindFirstValue("sub"), out var userId) ||
+                !await permissionService.HasAllAsync(userId, [Permission.MediaView], cancellationToken))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = "Brak wymaganych uprawnień." });
+            }
+        }
+        else if (tokenType != "device")
         {
             return Forbid();
         }
