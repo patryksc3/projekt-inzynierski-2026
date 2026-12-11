@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
-export type Page = 'dashboard' | 'library' | 'devices' | 'playlists'
+export type Page =
+  'dashboard' | 'library' | 'devices' | 'playlists' | 'schedules'
 
 const mainContentId = 'main-content'
 const workspaceLabels: Record<Page, string> = {
@@ -29,6 +30,7 @@ const workspaceLabels: Record<Page, string> = {
   library: 'Biblioteka',
   devices: 'Urządzenia',
   playlists: 'Playlisty',
+  schedules: 'Harmonogram',
 }
 
 export function PlayMark() {
@@ -93,13 +95,15 @@ function Navigation({
         <ListVideo size={17} />
         Playlisty
       </PageLink>
-      <span
-        className="navigation-link navigation-unavailable"
-        aria-disabled="true"
+      <PageLink
+        page="schedules"
+        navigate={navigate}
+        className={cn('navigation-link', page === 'schedules' && 'is-active')}
+        aria-current={page === 'schedules' ? 'page' : undefined}
       >
         <CalendarDays size={17} />
-        Harmonogram<small>Wkrótce</small>
-      </span>
+        Harmonogram
+      </PageLink>
     </nav>
   )
 }
