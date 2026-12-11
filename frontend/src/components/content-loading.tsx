@@ -8,6 +8,7 @@ const loadingDescriptions: Record<Page, string> = {
   library: 'Pobieranie biblioteki mediów.',
   devices: 'Pobieranie listy urządzeń.',
   playlists: 'Pobieranie playlist.',
+  schedules: 'Pobieranie harmonogramu emisji.',
 }
 
 export function ContentLoading({
@@ -57,7 +58,9 @@ export function ContentLoading({
               <Skeleton className="loading-panel" />
             </div>
           </>
-        ) : page === 'devices' || page === 'playlists' ? (
+        ) : page === 'devices' ||
+          page === 'playlists' ||
+          page === 'schedules' ? (
           <div className="surface loading-table">
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton className="skeleton-row" key={i} />

@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  CalendarDays,
-  Clock3,
-  FileImage,
-  Film,
-  Info,
-  Monitor,
-  Play,
-} from 'lucide-react'
+import { Clock3, FileImage, Film, Info, Monitor, Play } from 'lucide-react'
 import { AppShell, type Page } from '@/components/app-shell'
 import {
   Dialog,
@@ -24,10 +16,12 @@ import { Dashboard } from '@/features/dashboard'
 import { Devices } from '@/features/devices'
 import { Library } from '@/features/library'
 import { Playlists } from '@/features/playlists'
+import { Schedules } from '@/features/schedules'
 import { isUnauthorized } from '@/lib/api'
 import { contentQueryOptions } from '@/lib/content-query'
 import { devicesQueryKey, listDevices } from '@/lib/devices-api'
 import { listPlaylists, playlistsQueryKey } from '@/lib/playlists-api'
+import { listSchedules, schedulesQueryKey } from '@/lib/schedules-api'
 import {
   listMedia,
   mediaQueryKey,
@@ -41,7 +35,6 @@ import './App.css'
 type Preview =
   | { type: 'media'; item: MediaItem }
   | { type: 'playlist'; item: Playlist }
-  | { type: 'schedule' }
   | { type: 'about' }
   | null
 
@@ -50,6 +43,7 @@ const pageTitles: Record<Page, string> = {
   library: 'Biblioteka mediów',
   devices: 'Urządzenia',
   playlists: 'Playlisty',
+  schedules: 'Harmonogram',
 }
 
 function currentPage(): Page {
@@ -57,6 +51,7 @@ function currentPage(): Page {
   if (hash === '#library') return 'library'
   if (hash === '#devices') return 'devices'
   if (hash === '#playlists') return 'playlists'
+  if (hash === '#schedules') return 'schedules'
   return 'dashboard'
 }
 
@@ -69,6 +64,7 @@ export default function App() {
     message?: string
   }>({})
   const queryClient = useQueryClient()
+  const isSchedulesPage = page === 'schedules'
 
   function endSession(ended: LibrarySession, message?: string) {
     setAuth((current) =>
@@ -83,6 +79,10 @@ export default function App() {
       exact: true,
     })
     queryClient.removeQueries({ queryKey: playlistsQueryKey(ended.id) })
+    queryClient.removeQueries({
+      queryKey: schedulesQueryKey(ended.id),
+      exact: true,
+    })
   }
 
   const contentQuery = useQuery({
@@ -114,10 +114,10 @@ export default function App() {
         throw error
       }
     },
-    enabled: page === 'devices' && !!session,
+    enabled: (page === 'devices' || isSchedulesPage) && !!session,
     retry: false,
   })
-  const { media = [], playlists = [], schedule = [] } = contentQuery.data ?? {}
+  const { media = [] } = contentQuery.data ?? {}
   const playlistsQuery = useQuery({
     queryKey: playlistsQueryKey(session?.id),
     queryFn: async ({ signal }) => {
@@ -129,7 +129,21 @@ export default function App() {
         throw error
       }
     },
-    enabled: page === 'playlists' && !!session,
+    enabled: (page === 'playlists' || isSchedulesPage) && !!session,
+    retry: false,
+  })
+  const schedulesQuery = useQuery({
+    queryKey: schedulesQueryKey(session?.id),
+    queryFn: async ({ signal }) => {
+      if (!session) throw new Error('Zaloguj się, aby pobrać emisje.')
+      try {
+        return await listSchedules(session.token, signal)
+      } catch (error) {
+        if (isUnauthorized(error)) endSession(session, sessionExpiredMessage)
+        throw error
+      }
+    },
+    enabled: isSchedulesPage && !!session,
     retry: false,
   })
 
@@ -167,7 +181,16 @@ export default function App() {
     library: libraryQuery,
     devices: devicesQuery,
     playlists: playlistsQuery,
+    schedules: schedulesQuery,
   }[page]
+
+  function refreshPage() {
+    void currentQuery.refetch()
+    if (isSchedulesPage) {
+      void playlistsQuery.refetch()
+      void devicesQuery.refetch()
+    }
+  }
 
   return (
     <AppShell
@@ -180,15 +203,17 @@ export default function App() {
         endSession(session)
       }}
       mediaCount={libraryQuery.data?.length}
-      isFetching={currentQuery.isFetching}
-      onRefresh={() => void currentQuery.refetch()}
+      isFetching={
+        currentQuery.isFetching ||
+        (isSchedulesPage &&
+          (playlistsQuery.isFetching || devicesQuery.isFetching))
+      }
+      onRefresh={refreshPage}
     >
       {currentQuery.isRefetchError && (
         <p className="refresh-error" role="alert">
           Nie udało się odświeżyć danych. Wyświetlamy ostatnią pobraną wersję.{' '}
-          <button onClick={() => void currentQuery.refetch()}>
-            Ponów próbę
-          </button>
+          <button onClick={refreshPage}>Ponów próbę</button>
         </p>
       )}
       {currentQuery.isPending ? (
@@ -199,7 +224,7 @@ export default function App() {
           onLibrary={() => navigate('library')}
           onMedia={openMedia}
           onPlaylist={openPlaylist}
-          onSchedule={() => setPreview({ type: 'schedule' })}
+          onSchedule={() => navigate('schedules')}
         />
       ) : page === 'library' && libraryQuery.data ? (
         <Library
@@ -224,10 +249,22 @@ export default function App() {
           session={session}
           onSessionExpired={() => endSession(session, sessionExpiredMessage)}
         />
+      ) : isSchedulesPage && schedulesQuery.data ? (
+        <Schedules
+          key={session.id}
+          schedules={schedulesQuery.data}
+          playlists={playlistsQuery.data}
+          devices={devicesQuery.data}
+          lookupError={
+            playlistsQuery.error?.message ?? devicesQuery.error?.message
+          }
+          session={session}
+          onSessionExpired={() => endSession(session, sessionExpiredMessage)}
+        />
       ) : (
         <ContentError
           message={currentQuery.error?.message}
-          onRetry={() => void currentQuery.refetch()}
+          onRetry={refreshPage}
         />
       )}
       <Dialog
@@ -337,45 +374,6 @@ export default function App() {
                 <Info size={15} />
                 Kolejność i czasy emisji są przykładowe. Edytor playlist
                 powstanie w kolejnym etapie.
-              </p>
-            </>
-          )}
-          {preview?.type === 'schedule' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Plan dnia</DialogTitle>
-                <DialogDescription>
-                  Czwartek, 29 października 2026 · harmonogram demonstracyjny
-                </DialogDescription>
-              </DialogHeader>
-              <div className="schedule-detail">
-                {schedule.map((slot) => (
-                  <button
-                    key={slot.time}
-                    onClick={() =>
-                      openPlaylist(
-                        playlists.find((p) => p.id === slot.playlistId)!,
-                      )
-                    }
-                  >
-                    <CalendarDays size={20} />
-                    <span>
-                      <strong>
-                        {slot.time} – {slot.end}
-                      </strong>
-                      <span>{slot.label}</span>
-                      <small>
-                        {playlists.find((p) => p.id === slot.playlistId)?.name}
-                      </small>
-                    </span>
-                    <Play size={16} />
-                  </button>
-                ))}
-              </div>
-              <p className="dialog-note">
-                <Info size={15} />
-                Plan prezentuje docelowy sposób emisji. Zapisywanie
-                harmonogramów dodamy po integracji z backendem.
               </p>
             </>
           )}

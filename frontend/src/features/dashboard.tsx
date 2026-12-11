@@ -181,7 +181,7 @@ export function Dashboard({
           <div className="surface-heading">
             <div>
               <h2>Plan dnia</h2>
-              <p>Czwartek, 29 października</p>
+              <p>Przykład · czwartek, 29 października</p>
             </div>
             <CalendarDays size={18} className="muted-icon" />
           </div>
