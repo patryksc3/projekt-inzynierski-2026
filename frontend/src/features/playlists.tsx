@@ -67,6 +67,8 @@ export function Playlists({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+  const playlistRemoved =
+    detail.error instanceof ApiError && detail.error.status === 404
 
   async function updateCache(
     update: (items: SavedPlaylist[]) => SavedPlaylist[],
@@ -280,7 +282,8 @@ export function Playlists({
                 </Button>
               </DialogFooter>
             </>
-          ) : dialog?.type === 'edit' && detail.isPending ? (
+          ) : dialog?.type === 'edit' &&
+            (detail.isPending || (detail.isFetching && !detail.data)) ? (
             <p
               role="status"
               className="flex items-center gap-2 py-5 text-sm text-muted-foreground"
@@ -293,9 +296,27 @@ export function Playlists({
           ) : dialog?.type === 'edit' && detail.isError ? (
             <div role="alert" className="grid gap-3">
               <p className="text-sm text-destructive">{detail.error.message}</p>
-              <Button variant="outline" onClick={() => void detail.refetch()}>
-                Ponów pobieranie playlisty
-              </Button>
+              {playlistRemoved ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    closeDialog()
+                    void queryClient.invalidateQueries({
+                      queryKey,
+                      exact: true,
+                    })
+                  }}
+                >
+                  Odśwież listę playlist
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => void detail.refetch({ cancelRefetch: false })}
+                >
+                  Ponów pobieranie playlisty
+                </Button>
+              )}
             </div>
           ) : (
             dialog && (

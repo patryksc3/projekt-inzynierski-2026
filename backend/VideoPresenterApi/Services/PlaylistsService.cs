@@ -39,7 +39,7 @@ public sealed class PlaylistsService(AppDbContext db) : IPlaylistsService
 
         playlist.Name = request.Name.Trim();
         db.PlaylistItems.RemoveRange(playlist.Items);
-        playlist.Items = BuildItems(request, playlist.Id);
+        db.PlaylistItems.AddRange(BuildItems(request, playlist.Id));
         await db.SaveChangesAsync(ct);
         return new(ServiceStatus.Ok, await GetAsync(id, ct));
     }
