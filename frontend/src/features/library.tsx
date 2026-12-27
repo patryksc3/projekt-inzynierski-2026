@@ -36,7 +36,7 @@ type LibraryDialog =
   | { type: 'preview'; item: LibraryMedia }
   | { type: 'delete'; item: LibraryMedia }
 
-function MediaDetails({ item }: { item: LibraryMedia }) {
+export function MediaDetails({ item }: { item: LibraryMedia }) {
   return (
     <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
       <div>

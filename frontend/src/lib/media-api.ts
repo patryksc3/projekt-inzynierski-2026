@@ -1,7 +1,13 @@
 import { ApiError, request } from '@/lib/api'
-import type { MediaItem } from '@/types/content'
 
-export type LibraryMedia = Omit<MediaItem, 'artwork' | 'duration'>
+export interface LibraryMedia {
+  id: string
+  name: string
+  kind: 'image' | 'video'
+  format: string
+  size: string
+  addedAt: string
+}
 
 export interface LibrarySession {
   id: number

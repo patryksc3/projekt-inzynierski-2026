@@ -1,223 +1,525 @@
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
-  Clock3,
   Files,
-  FolderOpen,
   ListVideo,
-  Play,
+  Monitor,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import type { Page } from '@/components/app-shell'
+import { PageLink } from '@/components/page-link'
 import { MediaCard } from '@/components/media-card'
-import type { ContentData, MediaItem, Playlist } from '@/types/content'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { MediaDetails } from '@/features/library'
+import { formatPlaylistDuration, type SavedPlaylist } from '@/lib/playlists-api'
+import type { Device, Heartbeat } from '@/lib/devices-api'
+import type { LibraryMedia } from '@/lib/media-api'
+import type { SavedSchedule } from '@/lib/schedules-api'
 
 interface DashboardProps {
-  content: ContentData
-  onLibrary: () => void
-  onMedia: (item: MediaItem) => void
-  onPlaylist: (playlist: Playlist) => void
-  onSchedule: () => void
+  media?: LibraryMedia[]
+  playlists?: SavedPlaylist[]
+  devices?: Device[]
+  schedules?: SavedSchedule[]
+  heartbeats?: Record<string, Heartbeat>
+  navigate: (page: Page) => void
+}
+
+const date = new Intl.DateTimeFormat('pl-PL', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat('pl-PL', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const time = new Intl.DateTimeFormat('pl-PL', {
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const dayLabel = new Intl.DateTimeFormat('pl-PL', {
+  day: 'numeric',
+  month: 'short',
+})
+
+function startOfDay(timestamp: number, offset = 0) {
+  const local = new Date(timestamp)
+  return new Date(
+    local.getFullYear(),
+    local.getMonth(),
+    local.getDate() + offset,
+  ).getTime()
+}
+
+function forDay(schedules: SavedSchedule[] | undefined, day: number) {
+  const tomorrow = startOfDay(day, 1)
+  return schedules?.filter(
+    (s) => Date.parse(s.startsAt) < tomorrow && Date.parse(s.endsAt) > day,
+  )
+}
+
+function isActive(schedule: SavedSchedule, now: number) {
+  return (
+    Date.parse(schedule.startsAt) <= now && now < Date.parse(schedule.endsAt)
+  )
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  )
+}
+
+function DayPlan({
+  schedules,
+  devices,
+  playlists,
+  now,
+  navigate,
+}: Pick<DashboardProps, 'schedules' | 'devices' | 'playlists' | 'navigate'> & {
+  now: number
+}) {
+  const [selected, setSelected] = useState<number>()
+  const today = startOfDay(now)
+  const day = selected ?? today
+  const tomorrow = startOfDay(day, 1)
+  const entries = forDay(schedules, day)
+  const deviceNames = new Map(devices?.map((d) => [d.id, d.name]))
+  const playlistNames = new Map(playlists?.map((p) => [p.id, p.name]))
+  const next = schedules?.find((s) => Date.parse(s.startsAt) >= tomorrow)
+  function moveDay(offset: number) {
+    const target = startOfDay(day, offset)
+    setSelected(target === today ? undefined : target)
+  }
+  return (
+    <section className="surface">
+      <div className="surface-heading flex-wrap">
+        <div>
+          <h2>Plan dnia</h2>
+          <p aria-live="polite">
+            {date.format(day)} · {time.resolvedOptions().timeZone}
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Poprzedni dzień"
+            onClick={() => moveDay(-1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSelected(undefined)}
+            disabled={day === today}
+          >
+            Dzisiaj
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Następny dzień"
+            onClick={() => moveDay(1)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+      {!entries ? (
+        <Empty>Brak danych o emisjach.</Empty>
+      ) : entries.length === 0 ? (
+        <Empty>
+          Na ten dzień nie zaplanowano emisji.
+          {next && (
+            <button
+              className="mx-auto mt-3 block text-(--brand) hover:underline"
+              onClick={() => setSelected(startOfDay(Date.parse(next.startsAt)))}
+            >
+              Następna emisja · {shortDate.format(Date.parse(next.startsAt))}
+            </button>
+          )}
+        </Empty>
+      ) : (
+        <ol
+          key={day}
+          className="max-h-96 divide-y divide-border overflow-y-auto"
+        >
+          {entries.map((s) => {
+            const start = Date.parse(s.startsAt)
+            const end = Date.parse(s.endsAt)
+            const active = isActive(s, now)
+            const past = end <= now
+            return (
+              <li key={s.id}>
+                <PageLink
+                  page="schedules"
+                  navigate={navigate}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-4 hover:bg-white/3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-6"
+                >
+                  <div
+                    className={`grid w-16 gap-1 border-r-2 text-sm tabular-nums ${active ? 'border-(--brand)' : 'border-border'}`}
+                  >
+                    <time dateTime={s.startsAt}>
+                      {start < day && (
+                        <span className="block text-xs text-muted-foreground">
+                          {dayLabel.format(start)}
+                        </span>
+                      )}
+                      {time.format(start)}
+                    </time>
+                    <time
+                      dateTime={s.endsAt}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {end >= tomorrow && (
+                        <span className="block">{dayLabel.format(end)}</span>
+                      )}
+                      {time.format(end)}
+                    </time>
+                  </div>
+                  <div className="text-xs wrap-anywhere text-muted-foreground">
+                    <strong className="mb-1 block text-sm font-medium text-foreground">
+                      {s.name}
+                    </strong>
+                    {playlistNames.get(s.playlistId) ?? 'Brak danych playlisty'}{' '}
+                    ·{' '}
+                    {s.deviceIds
+                      .map((id) => deviceNames.get(id) ?? 'Nieznane urządzenie')
+                      .join(', ')}
+                  </div>
+                  <span
+                    className={`col-start-2 w-fit rounded-md px-2 py-1 text-[11px] sm:col-start-3 ${active ? 'bg-violet-400/12 text-(--brand)' : past ? 'text-muted-foreground' : 'bg-white/5 text-foreground'}`}
+                  >
+                    {active ? 'Teraz' : past ? 'Zakończona' : 'Zaplanowana'}
+                  </span>
+                </PageLink>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+function Panel({
+  title,
+  description,
+  page,
+  navigate,
+  children,
+}: {
+  title: string
+  description?: string
+  page: Page
+  navigate: DashboardProps['navigate']
+  children: ReactNode
+}) {
+  return (
+    <section className="surface">
+      <div className="surface-heading">
+        <div>
+          <h2>{title}</h2>
+          {description && <p>{description}</p>}
+        </div>
+        <PageLink
+          page={page}
+          navigate={navigate}
+          aria-label={`Pokaż wszystkie: ${title}`}
+          className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          Wszystkie <ArrowRight size={14} />
+        </PageLink>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function recent(heartbeat: Heartbeat | undefined, now: number) {
+  return (
+    !!heartbeat &&
+    heartbeat.timestamp >= now - 60_000 &&
+    heartbeat.timestamp <= now + 15_000
+  )
+}
+
+function DeviceStatus({
+  device,
+  media,
+  now,
+  heartbeats,
+}: Pick<DashboardProps, 'heartbeats' | 'media'> & {
+  device: Device
+  now: number
+}) {
+  const signal = heartbeats?.[device.id]
+  const online = recent(signal, now)
+  const file = signal?.currentMediaId
+  const subtitle = !heartbeats
+    ? 'Brak danych o sygnale'
+    : !signal
+      ? 'Brak zgłoszeń'
+      : !online
+        ? `Ostatni sygnał · ${shortDate.format(signal.timestamp)}`
+        : file
+          ? (media?.find((m) => m.id === file)?.name ?? 'Brak nazwy materiału')
+          : 'Brak zgłoszonego materiału'
+  return (
+    <li className="flex items-center gap-3 px-4 py-4 sm:px-6">
+      <Monitor size={17} className="shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1 text-sm wrap-anywhere">
+        {device.name}
+        <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+      {online && (
+        <span
+          className="flex items-center gap-1.5 rounded-md bg-emerald-400/10 px-2 py-1 text-[11px] text-emerald-300"
+          title="Sygnał w ostatniej minucie"
+        >
+          <span className="size-1.5 rounded-full bg-current" />
+          Online
+        </span>
+      )}
+    </li>
+  )
 }
 
 export function Dashboard({
-  content: { media, playlists, schedule },
-  onLibrary,
-  onMedia,
-  onPlaylist,
-  onSchedule,
+  media,
+  devices,
+  playlists,
+  schedules,
+  heartbeats,
+  navigate,
 }: DashboardProps) {
-  const photos = media.filter((item) => item.kind === 'image').length
-  const videos = media.filter((item) => item.kind === 'video').length
+  const [now, setNow] = useState(Date.now)
+  const [preview, setPreview] = useState<{
+    type: 'media' | 'playlist'
+    id: string
+  }>()
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const timer = window.setInterval(tick, 10_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+  const today = forDay(schedules, startOfDay(now))
+  const online = devices?.filter((d) => recent(heartbeats?.[d.id], now)).length
+  const images = media?.filter((m) => m.kind === 'image').length ?? 0
+  const summary = [
+    {
+      page: 'schedules',
+      title: 'Emisje dzisiaj',
+      icon: CalendarDays,
+      value: today?.length,
+      detail: `Teraz w planie: ${today?.filter((s) => isActive(s, now)).length}`,
+    },
+    {
+      page: 'devices',
+      title: 'Urządzenia',
+      icon: Monitor,
+      value: devices?.length,
+      detail: heartbeats ? `Online: ${online}` : 'Brak danych o sygnale',
+    },
+    {
+      page: 'playlists',
+      title: 'Playlisty',
+      icon: ListVideo,
+      value: playlists?.length,
+      detail: `Pozycje: ${playlists?.reduce((total, p) => total + p.items.length, 0)}`,
+    },
+    {
+      page: 'library',
+      title: 'Materiały',
+      icon: Files,
+      value: media?.length,
+      detail: `Zdjęcia: ${images} · Filmy: ${(media?.length ?? 0) - images}`,
+    },
+  ] as const
+  const playlist =
+    preview?.type === 'playlist' && playlists?.find((p) => p.id === preview.id)
+  const item =
+    preview?.type === 'media' && media?.find((m) => m.id === preview.id)
+
   return (
-    <div className="dashboard">
-      <section className="page-heading">
+    <>
+      <div className="page-heading">
         <div>
           <h1>Przegląd</h1>
-          <p>Materiały, playlisty i harmonogram w jednym miejscu.</p>
+          <p className="first-letter:uppercase">{date.format(now)}</p>
         </div>
-        <Button onClick={onLibrary}>
-          <FolderOpen size={17} />
-          Biblioteka mediów
-          <ArrowRight size={16} />
+        <Button
+          onClick={() => navigate('schedules')}
+          aria-label="Otwórz harmonogram"
+        >
+          <CalendarDays />
+          Harmonogram
+          <ArrowRight />
         </Button>
-      </section>
-
-      <section
-        className="summary-grid"
-        aria-label="Podsumowanie danych demonstracyjnych"
-      >
-        {[
-          {
-            label: 'Materiały w bibliotece',
-            value: media.length,
-            detail: `Zdjęcia: ${photos} · Filmy: ${videos}`,
-            Icon: Files,
-          },
-          {
-            label: 'Playlisty',
-            value: playlists.length,
-            detail: `Aktywne w demo: ${playlists.filter((p) => p.status === 'active').length}`,
-            Icon: ListVideo,
-          },
-          {
-            label: 'Zaplanowane bloki',
-            value: schedule.length,
-            detail: 'Plan na 29 października',
-            Icon: CalendarDays,
-          },
-        ].map(({ label, value, detail, Icon }) => (
-          <div className="summary-card" key={label}>
+      </div>
+      <section className="summary-grid" aria-label="Podsumowanie">
+        {summary.map(({ page, title, icon: Icon, value, detail }) => (
+          <PageLink
+            key={page}
+            className="summary-card"
+            page={page}
+            navigate={navigate}
+          >
             <div className="summary-label">
-              <span>{label}</span>
-              <Icon size={19} />
+              {title}
+              <Icon size={16} />
             </div>
             <div className="summary-value">
-              {value}
-              <span>{detail}</span>
+              {value ?? '—'}
+              <span>{value === undefined ? 'Brak danych' : detail}</span>
             </div>
-          </div>
+          </PageLink>
         ))}
       </section>
-
-      <section className="surface playlist-section">
-        <div className="surface-heading">
-          <div>
-            <h2>
-              Playlisty{' '}
-              <span className="heading-count">{playlists.length}</span>
-            </h2>
-            <p>Przygotowane zestawy materiałów.</p>
-          </div>
-          <span className="section-caption">Podgląd demo</span>
-        </div>
-        <div className="table-scroll">
-          <table className="playlist-table">
-            <thead>
-              <tr>
-                <th scope="col">Playlista</th>
-                <th scope="col">Materiały</th>
-                <th scope="col">Czas trwania</th>
-                <th scope="col">Status</th>
-                <th scope="col">
-                  <span className="sr-only">Podgląd</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {playlists.map((playlist) => (
-                <tr key={playlist.id}>
-                  <td>
-                    <button
-                      className="playlist-name"
-                      onClick={() => onPlaylist(playlist)}
-                    >
-                      <span className="playlist-icon">
-                        <ListVideo size={19} />
-                      </span>
-                      <span>
-                        <strong>{playlist.name}</strong>
-                        <small>{playlist.updatedAt}</small>
-                      </span>
-                    </button>
-                  </td>
-                  <td className="table-count">{playlist.mediaIds.length}</td>
-                  <td>
-                    <span className="table-duration">
-                      <Clock3 size={13} />
-                      {playlist.duration}
-                    </span>
-                  </td>
-                  <td>
-                    <Badge
-                      variant="secondary"
-                      className={`playlist-status status-${playlist.status}`}
-                    >
-                      <span />
-                      {playlist.status === 'active'
-                        ? 'Aktywna'
-                        : playlist.status === 'ready'
-                          ? 'Gotowa'
-                          : 'Szkic'}
-                    </Badge>
-                  </td>
-                  <td>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Podgląd playlisty ${playlist.name}`}
-                      onClick={() => onPlaylist(playlist)}
-                    >
-                      <Play size={16} />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <div className="dashboard-bottom">
-        <section className="surface recent-section">
-          <div className="surface-heading">
-            <div>
-              <h2>Ostatnie materiały</h2>
-              <p>Najnowsze pliki w bibliotece.</p>
-            </div>
-            <Button variant="ghost" onClick={onLibrary}>
-              Wszystkie
-              <ArrowRight size={15} />
-            </Button>
-          </div>
-          <div className="media-grid recent-grid">
-            {media.slice(0, 3).map((item) => (
-              <MediaCard item={item} key={item.id} onSelect={onMedia} />
-            ))}
-          </div>
-        </section>
-        <section className="surface schedule-section">
-          <div className="surface-heading">
-            <div>
-              <h2>Plan dnia</h2>
-              <p>Przykład · czwartek, 29 października</p>
-            </div>
-            <CalendarDays size={18} className="muted-icon" />
-          </div>
-          <div className="schedule-list">
-            {schedule.map((slot) => {
-              const playlist = playlists.find((p) => p.id === slot.playlistId)
-              return (
-                <button
-                  className="schedule-entry"
-                  key={slot.time}
-                  onClick={() => playlist && onPlaylist(playlist)}
-                  disabled={!playlist}
-                >
-                  <span className="schedule-time">
-                    {slot.time}
-                    <small>{slot.end}</small>
-                  </span>
-                  <span className="schedule-description">
-                    <strong>{slot.label}</strong>
-                    <small>{playlist?.name ?? 'Brak playlisty'}</small>
-                  </span>
-                  <ChevronRight size={15} />
-                </button>
-              )
-            })}
-          </div>
-          <Button
-            variant="ghost"
-            className="schedule-link"
-            onClick={onSchedule}
-          >
-            Zobacz harmonogram
-            <ArrowRight size={15} />
-          </Button>
-        </section>
+        <DayPlan
+          schedules={schedules}
+          devices={devices}
+          playlists={playlists}
+          now={now}
+          navigate={navigate}
+        />
+        <Panel
+          page="devices"
+          title="Urządzenia"
+          description="Ostatni sygnał i zgłoszony materiał"
+          navigate={navigate}
+        >
+          {!devices?.length ? (
+            <Empty>
+              {devices
+                ? 'Nie dodano jeszcze urządzeń.'
+                : 'Brak danych o urządzeniach.'}
+            </Empty>
+          ) : (
+            <ul className="max-h-96 divide-y divide-border overflow-y-auto">
+              {devices.map((device) => (
+                <DeviceStatus
+                  key={device.id}
+                  device={device}
+                  media={media}
+                  now={now}
+                  heartbeats={heartbeats}
+                />
+              ))}
+            </ul>
+          )}
+        </Panel>
       </div>
-    </div>
+      <div className="dashboard-bottom">
+        <Panel page="playlists" title="Playlisty" navigate={navigate}>
+          {!playlists?.length ? (
+            <Empty>
+              {playlists
+                ? 'Nie utworzono jeszcze playlist.'
+                : 'Brak danych o playlistach.'}
+            </Empty>
+          ) : (
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+              {playlists.map((p) => (
+                <li key={p.id}>
+                  <button
+                    className="flex w-full items-center gap-3 px-4 py-4 text-left text-sm hover:bg-white/3 sm:px-6"
+                    onClick={() => setPreview({ type: 'playlist', id: p.id })}
+                  >
+                    <ListVideo className="shrink-0 text-(--brand)" size={18} />
+                    <span className="flex-1 wrap-anywhere">
+                      {p.name}
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Materiały: {p.items.length}
+                      </span>
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatPlaylistDuration(p.items)}
+                    </span>
+                    <ChevronRight
+                      className="shrink-0 text-muted-foreground"
+                      size={15}
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel page="library" title="Ostatnie materiały" navigate={navigate}>
+          {!media?.length ? (
+            <Empty>
+              {media ? 'Biblioteka jest pusta.' : 'Brak danych o materiałach.'}
+            </Empty>
+          ) : (
+            <div className="media-grid recent-grid">
+              {media.slice(0, 4).map((m) => (
+                <MediaCard
+                  key={m.id}
+                  item={m}
+                  onSelect={(m) => setPreview({ type: 'media', id: m.id })}
+                />
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+      <Dialog
+        open={!!(playlist || item)}
+        onOpenChange={(open) => {
+          if (!open) setPreview(undefined)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="pr-6 wrap-anywhere">
+              {playlist ? playlist.name : item && item.name}
+            </DialogTitle>
+            <DialogDescription>
+              {playlist
+                ? `Kolejność emisji · ${formatPlaylistDuration(playlist.items)}`
+                : 'Szczegóły materiału'}
+            </DialogDescription>
+          </DialogHeader>
+          {item && <MediaDetails item={item} />}
+          {playlist && (
+            <ol className="max-h-[55vh] divide-y divide-border overflow-y-auto text-sm">
+              {playlist.items.map((entry, i) => (
+                <li className="flex justify-between gap-4 py-3" key={entry.id}>
+                  <span className="wrap-anywhere">
+                    {i + 1}. {entry.originalName}
+                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {entry.durationSeconds} s
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

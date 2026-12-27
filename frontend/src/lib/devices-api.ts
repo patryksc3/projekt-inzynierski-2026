@@ -15,6 +15,54 @@ const devicesPath = '/api/devices'
 export const devicesQueryKey = (sessionId?: number) =>
   ['devices', sessionId] as const
 
+export const heartbeatsQueryKey = (sessionId?: number) =>
+  ['heartbeats', sessionId] as const
+
+export interface Heartbeat {
+  timestamp: number
+  currentMediaId: string | null
+}
+
+export async function listHeartbeats(token: string, signal: AbortSignal) {
+  const response = await request(
+    `${devicesPath}/heartbeats`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+      cache: 'no-store',
+    },
+    'Nie udało się pobrać sygnałów urządzeń.',
+  )
+  const data: unknown = await response.json()
+  const invalid = new Error(
+    'Serwer zwrócił nieprawidłowe dane o aktywności urządzeń.',
+  )
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw invalid
+
+  const latest: Record<string, Heartbeat> = {}
+  for (const [deviceId, history] of Object.entries(data)) {
+    if (!Array.isArray(history)) throw invalid
+    for (const sample of history) {
+      if (
+        typeof sample?.timestampUtc !== 'string' ||
+        (sample.currentMediaId != null &&
+          typeof sample.currentMediaId !== 'string')
+      ) {
+        throw invalid
+      }
+      const timestamp = Date.parse(sample.timestampUtc)
+      if (!Number.isFinite(timestamp)) throw invalid
+      if (!latest[deviceId] || latest[deviceId].timestamp < timestamp) {
+        latest[deviceId] = {
+          timestamp,
+          currentMediaId: sample.currentMediaId ?? null,
+        }
+      }
+    }
+  }
+  return latest
+}
+
 function toDevice(data: unknown): Device {
   if (
     typeof data !== 'object' ||
