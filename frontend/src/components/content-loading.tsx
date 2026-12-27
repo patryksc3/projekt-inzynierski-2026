@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
 const loadingDescriptions: Record<Page, string> = {
-  dashboard: 'Pobieranie materiałów i playlist.',
+  dashboard: 'Pobieranie planu emisji, urządzeń, playlist i materiałów.',
   library: 'Pobieranie biblioteki mediów.',
   devices: 'Pobieranie listy urządzeń.',
   playlists: 'Pobieranie playlist.',
@@ -40,7 +40,7 @@ export function ContentLoading({
         {page === 'dashboard' ? (
           <>
             <div className="summary-grid">
-              {Array.from({ length: 3 }, (_, i) => (
+              {Array.from({ length: 4 }, (_, i) => (
                 <div className="summary-card loading-summary" key={i}>
                   <Skeleton className="skeleton-label" />
                   <Skeleton className="skeleton-value" />

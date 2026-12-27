@@ -1,6 +1,5 @@
 @import './media-artwork.css';
 @import './loading.css';
-@import './dialog.css';
 
 /* Application frame */
 .app-shell {
@@ -94,17 +93,6 @@ a.navigation-link:hover {
   background: #ffffff0a;
   color: #b6b6c5;
 }
-.navigation-unavailable {
-  color: #858593;
-}
-.navigation-unavailable svg {
-  color: #777785;
-}
-.navigation-unavailable small {
-  font-size: 8px;
-  color: #82828f;
-  margin-left: 1px;
-}
 .header-actions {
   display: flex;
   align-items: center;
@@ -188,10 +176,6 @@ a.navigation-link:hover {
   align-items: center;
   gap: 15px;
 }
-.demo-label {
-  color: #9292a3;
-  font-size: 10px;
-}
 .refresh-button {
   width: 29px;
   height: 29px;
@@ -267,7 +251,7 @@ h1 {
 /* Overview */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
 }
@@ -277,6 +261,9 @@ h1 {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 9px;
+}
+a.summary-card:hover {
+  border-color: var(--brand);
 }
 .summary-label {
   display: flex;
@@ -304,11 +291,11 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 .summary-value > span {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.7;
   letter-spacing: 0;
-  color: #9696a9;
+  color: var(--text-muted);
 }
 .surface {
   min-width: 0;
@@ -340,148 +327,12 @@ h1 {
   line-height: 1.7;
   margin-top: 4px;
 }
-.heading-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  background: #ffffff06;
-  border: 1px solid #41414d;
-  border-radius: 5px;
-  font-size: 10px;
-  color: #b1b1c2;
-}
-.section-caption {
-  color: #9494a9;
-  font-size: 10px;
-}
 .surface-heading > button {
   height: 32px;
   padding: 0 8px;
   color: #b7b7cb;
   font-size: 11px;
   gap: 7px;
-}
-.table-scroll {
-  overflow-x: auto;
-}
-.playlist-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-.playlist-table th {
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
-  background: #ffffff03;
-  font-size: 11px;
-  font-weight: 400;
-  color: #9595ab;
-}
-.playlist-table td {
-  padding: 15px 12px;
-  border-bottom: 1px solid #ffffff07;
-}
-.playlist-table th:first-child,
-.playlist-table td:first-child {
-  padding-left: 23px;
-  width: 47%;
-}
-.playlist-table th:last-child,
-.playlist-table td:last-child {
-  padding-right: 20px;
-  text-align: right;
-}
-.playlist-table tr:last-child td {
-  border-bottom: 0;
-}
-.playlist-table tbody tr {
-  transition: background 0.15s;
-}
-.playlist-table tbody tr:hover {
-  background: #ffffff04;
-}
-.playlist-name {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  text-align: left;
-}
-.playlist-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 37px;
-  flex-shrink: 0;
-  border: 1px solid #45424f;
-  border-radius: 7px;
-  background: #302d37;
-  color: #b8aaca;
-}
-.playlist-name strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 450;
-  line-height: 1.6;
-  color: #e4e4ed;
-}
-.playlist-name small {
-  display: block;
-  margin-top: 3px;
-  color: #9292a6;
-  font-size: 10px;
-}
-.playlist-name:hover strong {
-  color: #fff;
-}
-.table-count {
-  color: #b3b3c5;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.table-duration {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #aaaabf;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.table-duration svg {
-  color: #85859c;
-}
-.playlist-status {
-  gap: 5px;
-  padding: 3px 7px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 450;
-  border: 1px solid #ffffff07;
-}
-.playlist-status > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.status-active {
-  background: #29392f;
-  color: #b2cbb8;
-}
-.status-ready {
-  background: #303039;
-  color: #b5b5c9;
-}
-.status-draft {
-  background: #303033;
-  color: #aaaaba;
-}
-.playlist-table button[data-slot='button'] {
-  width: 32px;
-  height: 35px;
-  color: #b6b6ca;
 }
 .dashboard-bottom {
   display: grid;
@@ -490,80 +341,11 @@ h1 {
   margin-top: 25px;
   align-items: stretch;
 }
-.muted-icon {
-  color: #9191a7;
-}
-.schedule-list {
-  padding: 0 21px;
-}
-.schedule-entry {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  width: 100%;
-  padding: 17px 0;
-  text-align: left;
-  border-bottom: 1px solid #ffffff08;
-}
-.schedule-entry:last-child {
-  border-bottom: 0;
-}
-.schedule-time {
-  display: block;
-  flex-shrink: 0;
-  min-width: 37px;
-  color: #d0d0de;
-  font-size: 11px;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-.schedule-time small {
-  display: block;
-  color: #85859f;
-  font-size: 10px;
-  margin-top: 3px;
-}
-.schedule-description {
-  flex: 1;
-  min-width: 0;
-}
-.schedule-description > strong {
-  display: block;
-  font-size: 11px;
-  font-weight: 450;
-  line-height: 1.5;
-}
-.schedule-description small {
-  display: block;
-  margin-top: 3px;
-  color: #9292a9;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.schedule-entry > svg {
-  color: #8989a3;
-  flex-shrink: 0;
-}
-.schedule-entry:hover .schedule-description > strong {
-  color: #fff;
-}
-.schedule-link {
-  display: flex;
-  justify-content: space-between;
-  width: calc(100% - 42px);
-  height: 38px;
-  margin: 0 21px 13px;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  padding: 12px 0;
-  color: #b7b7ce;
-  font-size: 11px;
-}
 
 /* Files */
 .media-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .media-card {
   display: flex;
@@ -630,15 +412,6 @@ h1 {
 }
 .recent-grid .media-row-arrow {
   display: none;
-}
-.library-demo-label {
-  color: #aaaabd;
-  font-size: 12px;
-  padding: 6px 10px;
-  border: 1px solid #3c3c49;
-  border-radius: 6px;
-  background: #ffffff02;
-  white-space: nowrap;
 }
 .library-toolbar {
   display: flex;
@@ -864,32 +637,10 @@ h1 {
   color: #bcb0cd;
   border-radius: 14px;
 }
-.preview-dialog {
-  padding: 28px;
-  border-radius: 11px;
-  background: #242429;
-  border-color: #484854;
-}
-.preview-dialog [data-slot='dialog-title'] {
-  font-size: 23px;
-}
-.preview-dialog [data-slot='dialog-description'] {
-  font-size: 13px;
-  color: #b4adbf;
-}
 .mobile-about {
   margin-top: auto;
   justify-content: flex-start;
   color: #b7b7c9;
-}
-.dialog-note {
-  color: #b7adc4;
-  background: #2b2831;
-  border-color: #45404e;
-  border-radius: 7px;
-}
-.playlist-summary {
-  color: #b1a7bf;
 }
 
 @media (max-width: 1230px) {
@@ -962,8 +713,8 @@ h1 {
   }
   .summary-value > span {
     display: block;
-    font-size: 10px;
-    margin-top: 9px;
+    font-size: 11px;
+    margin-top: 6px;
   }
   .dashboard-bottom {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -974,20 +725,6 @@ h1 {
   }
   .media-card {
     padding-inline: 20px;
-  }
-  .schedule-list {
-    padding-inline: 18px;
-  }
-  .schedule-link {
-    margin-inline: 18px;
-    width: calc(100% - 36px);
-  }
-  .schedule-entry {
-    gap: 11px;
-  }
-  .playlist-table th:first-child,
-  .playlist-table td:first-child {
-    width: 43%;
   }
 }
 @media (max-width: 760px) {
@@ -1018,9 +755,6 @@ h1 {
     font-size: 10px;
     gap: 7px;
   }
-  .demo-label {
-    font-size: 9px;
-  }
   .workspace-actions {
     gap: 7px;
   }
@@ -1043,6 +777,7 @@ h1 {
     display: none;
   }
   .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 21px;
   }
@@ -1060,50 +795,7 @@ h1 {
     margin-top: 13px;
   }
   .summary-value > span {
-    font-size: 9px;
     line-height: 1.6;
-  }
-  .playlist-table th:first-child,
-  .playlist-table td:first-child {
-    padding-left: 18px;
-    width: auto;
-  }
-  .playlist-table th:last-child,
-  .playlist-table td:last-child {
-    padding-right: 12px;
-  }
-  .playlist-table th,
-  .playlist-table td {
-    padding-inline: 8px;
-  }
-  .playlist-name {
-    gap: 10px;
-  }
-  .playlist-icon {
-    width: 30px;
-    height: 33px;
-  }
-  .playlist-icon svg {
-    width: 17px;
-  }
-  .playlist-name strong {
-    font-size: 12px;
-  }
-  .playlist-name small {
-    font-size: 9px;
-  }
-  .playlist-table th {
-    font-size: 10px;
-  }
-  .playlist-table td:nth-child(2),
-  .playlist-table th:nth-child(2) {
-    display: none;
-  }
-  .playlist-table .table-duration {
-    font-size: 10px;
-  }
-  .playlist-table .table-duration svg {
-    display: none;
   }
   .dashboard-bottom {
     grid-template-columns: 1fr;
@@ -1118,25 +810,6 @@ h1 {
   }
   .media-card-content > strong {
     font-size: 13px;
-  }
-  .schedule-description > strong {
-    font-size: 13px;
-  }
-  .schedule-description small {
-    font-size: 11px;
-  }
-  .schedule-time {
-    min-width: 42px;
-    font-size: 12px;
-  }
-  .schedule-time small {
-    font-size: 11px;
-  }
-  .schedule-entry {
-    gap: 17px;
-  }
-  .schedule-link {
-    font-size: 12px;
   }
   .app-footer {
     margin-inline: 24px;
@@ -1174,37 +847,6 @@ h1 {
   .loading-panel {
     height: 280px;
   }
-  .preview-dialog {
-    padding: 25px 20px 20px;
-    gap: 22px;
-  }
-  .media-metadata {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-  }
-  .playlist-summary {
-    font-size: 10px;
-    gap: 10px;
-  }
-  .playlist-detail-button .media-artwork {
-    width: 55px;
-    height: 38px;
-  }
-  .playlist-detail-button {
-    gap: 9px;
-  }
-  .playlist-detail-button > span > strong {
-    font-size: 12px;
-  }
-  .playlist-detail-button > svg {
-    display: none;
-  }
-  .detail-duration {
-    font-size: 10px;
-  }
-  .dialog-note {
-    font-size: 10px;
-  }
 }
 @media (max-width: 480px) {
   .header-inner {
@@ -1218,9 +860,6 @@ h1 {
   }
   .workspace-label {
     gap: 6px;
-  }
-  .demo-label {
-    display: none;
   }
   main {
     padding-inline: 20px;
@@ -1258,16 +897,13 @@ h1 {
   .summary-label {
     font-size: 11px;
     line-height: 1.6;
-    min-height: 32px;
     align-items: flex-start;
   }
   .summary-value {
     font-size: 26px;
     margin-top: 7px;
   }
-  .summary-value > span {
-    display: none;
-  }
+
   .surface-heading {
     padding-inline: 16px;
     gap: 13px;
@@ -1277,42 +913,6 @@ h1 {
   }
   .surface-heading p {
     font-size: 10px;
-  }
-  .section-caption {
-    font-size: 9px;
-  }
-  .playlist-icon {
-    display: none;
-  }
-  .playlist-table th:first-child,
-  .playlist-table td:first-child {
-    padding-left: 16px;
-  }
-  .playlist-table th:last-child,
-  .playlist-table td:last-child {
-    padding-right: 9px;
-  }
-  .playlist-table th,
-  .playlist-table td {
-    padding-inline: 5px;
-  }
-  .playlist-table td:nth-child(3),
-  .playlist-table th:nth-child(3) {
-    display: none;
-  }
-  .playlist-name strong {
-    font-size: 12px;
-  }
-  .playlist-name small {
-    font-size: 9px;
-  }
-  .playlist-status {
-    font-size: 10px;
-    padding-inline: 5px;
-    gap: 4px;
-  }
-  .playlist-table button[data-slot='button'] {
-    width: 28px;
   }
   .media-card {
     padding: 15px 16px;
@@ -1339,11 +939,6 @@ h1 {
   }
   .surface-heading > button > svg {
     display: none;
-  }
-  .library-demo-label {
-    font-size: 10px;
-    padding: 5px 8px;
-    margin-top: 3px;
   }
   .library-toolbar {
     padding-inline: 14px;
@@ -1396,15 +991,6 @@ h1 {
   }
   .summary-label {
     font-size: 10px;
-  }
-  .summary-value > span {
-    font-size: 8px;
-  }
-  .playlist-name strong {
-    font-size: 11px;
-  }
-  .playlist-status {
-    font-size: 9px;
   }
   .app-footer {
     margin-inline: 16px;

@@ -168,8 +168,8 @@ export function AppShell({
               variant="ghost"
               size="icon"
               className="help-button"
-              aria-label="O projekcie"
-              title="O projekcie"
+              aria-label="Pomoc"
+              title="Pomoc"
               onClick={onHelp}
             >
               <CircleHelp size={18} />
@@ -218,7 +218,7 @@ export function AppShell({
                     onHelp()
                   }}
                 >
-                  <CircleHelp size={17} />O projekcie
+                  <CircleHelp size={17} />Pomoc
                 </Button>
               </SheetContent>
             </Sheet>
@@ -237,9 +237,6 @@ export function AppShell({
           <strong>{workspaceLabels[page]}</strong>
         </div>
         <div className="workspace-actions">
-          {page === 'dashboard' && (
-            <span className="demo-label">Wersja demonstracyjna</span>
-          )}
           {onRefresh && (
             <Button
               variant="ghost"

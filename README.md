@@ -38,10 +38,16 @@ Jeśli baza jest świeża, zastosuj migracje Entity Framework. Gdy w bazie nie m
 - React, TypeScript w trybie strict, Vite i Tailwind CSS.
 - Lokalne komponenty shadcn/ui: Button, Badge, Dialog, Sheet, Input i Tabs. Ikony Lucide, font DM Sans hostowany lokalnie.
 - Responsywny pulpit, nawigacja mobilna, biblioteka z wyszukiwaniem, filtrami i sortowaniem.
-- Dostępne z klawiatury podglądy materiałów, playlist i przykładowego planu dnia.
+- Dostępne z klawiatury podglądy materiałów, playlist i planu dnia.
 - Nawigacja `#dashboard` / `#library`, obsługująca przyciski wstecz i dalej przeglądarki.
 
-Pulpit pokazuje dane demonstracyjne, w tym przykładowe playlisty, harmonogram i numerowane miniatury. Biblioteka korzysta z API i pozwala przesyłać oraz usuwać pliki po zalogowaniu. Wyszukiwanie i filtry działają w pamięci przeglądarki.
+## Pulpit
+
+Po zalogowaniu panel pobiera emisje, listę urządzeń, playlisty i materiały z API. Podsumowanie dotyczy bieżącego dnia, a strzałki w planie pozwalają przejrzeć inne dni. Plan używa lokalnej strefy czasowej przeglądarki. Emisja trwająca przez północ jest widoczna w każdym dniu, w którym trwa.
+
+Etykieta „Teraz” wynika z godzin zapisanych w harmonogramie. Sekcja urządzeń pokazuje ostatni sygnał Raspberry Pi z `GET /api/devices/heartbeats`. Status „Online” oznacza sygnał z ostatnich 60 sekund. Panel wyświetla nazwę pliku na podstawie zgłoszonego `currentMediaId`. Na otwartym pulpicie sygnały odświeżają się co 15 sekund, a pozostałe dane co minutę.
+
+Biblioteka korzysta z API i pozwala przesyłać oraz usuwać pliki po zalogowaniu. Wyszukiwanie i filtry działają w pamięci przeglądarki.
 
 ## Struktura
 
@@ -49,23 +55,19 @@ Pulpit pokazuje dane demonstracyjne, w tym przykładowe playlisty, harmonogram i
 frontend/src/
   components/       # powłoka aplikacji, grafiki i karty materiałów
     ui/             # komponenty shadcn/ui
-  features/         # pulpit i biblioteka
-  lib/              # wspólne narzędzia
-  types/            # modele frontendu (nie są kontraktem API)
+  features/         # widoki panelu i edytory
+  lib/              # klienci API, typy i wspólne narzędzia
   App.tsx           # nawigacja i podglądy
   index.css         # Tailwind i tokeny motywu
   App.css           # układ i responsywność
-  media-artwork.css # grafiki demonstracyjne
+  media-artwork.css # ikony typów plików
   loading.css       # animacje i stany pobierania
-  dialog.css        # okna podglądu i szczegółów
 ```
-
-Dane demonstracyjne są w `frontend/public/demo-content.json`.
 
 ## Etap 02 — ciemny motyw i ładowanie danych
 
 - Grafitowe tło i szare powierzchnie; fiolet pozostaje akcentem logo i fokusu klawiatury. Motyw obejmuje także okna dialogowe oraz menu mobilne.
-- TanStack Query pobiera dane demonstracyjne przez `fetch`. `src/lib/content-query.ts` jest miejscem przyszłej integracji z API. Nie ma sztucznego opóźnienia pobierania.
+- TanStack Query współdzieli dane między pulpitem a zakładkami w ramach sesji użytkownika. Przy wylogowaniu aplikacja usuwa dane sesji z pamięci podręcznej.
 - Pierwsze pobranie pokazuje animowany szkielet pulpitu lub biblioteki i pulsujący znak pixto. Przy szybkim lokalnym pobraniu ten stan może być widoczny tylko przez chwilę.
 - Przycisk odświeżenia w górnym pasku ponawia pobranie; podczas odświeżania pozostają widoczne poprzednie dane, a pasek postępu i obracająca się ikona pokazują aktywność.
 - Błąd pierwszego pobrania ma przycisk ponowienia. Błąd odświeżenia zachowuje dane i wyświetla komunikat. Anulowanie korzysta z `AbortSignal`, a preferencja `prefers-reduced-motion` wyłącza animacje.
@@ -74,23 +76,19 @@ Implementacja pobierania opiera się na [oficjalnej dokumentacji TanStack Query]
 
 ## Etap 03 — hierarchia i czytelność
 
-- Pulpit z większą typografią i wyróżnioną playlistą zamiast banera promocyjnego. Materiał ma osobny podgląd, a akcje mają czytelne etykiety.
-- Podsumowanie w jednym pasie, przestronniejsza tabela playlist, plan dnia oraz większe miniatury ostatnio dodanych materiałów.
+- Cztery karty podsumowania prowadzą do harmonogramu, urządzeń, playlist i biblioteki. Pulpit udostępnia też kolejność i czasy emisji pozycji playlisty oraz szczegóły czterech ostatnio dodanych plików.
 - Uproszczona biblioteka: wspólny pasek filtrów i wyszukiwania, liczby materiałów wyliczane z danych i widoczne nazwy plików.
 - Na telefonach panel nawigacji jest zwijany, sekcje układają się pionowo, a małe ekrany otrzymują pojedynczą kolumnę biblioteki. Animacje uwzględniają preferencję ograniczenia ruchu.
-- Style układu, grafik i ładowania są rozdzielone. Pobieranie danych oraz pozostałe funkcje nadal działają na danych demonstracyjnych.
 
 ## Kolejne etapy
-
-Aktualny interfejs przebudowano od podstaw wokół poziomej nawigacji, wyśrodkowanej treści i jednolitych sekcji. Pulpit zawiera trzy karty podsumowania, tabelę playlist oraz osobne panele materiałów i harmonogramu. Biblioteka ma wspólny panel wyszukiwania, filtrów i listy plików. Ciemne szarości oraz fioletowe logo pozostają wspólnym motywem. Na małych ekranach nawigacja otwiera się w menu, a sekcje układają się pionowo. Podglądy, obsługa błędów i pobieranie danych są zachowane; szkielet ładowania odpowiada nowemu układowi.
 
 Każdy etap powinien stanowić osobną, spójną zmianę możliwą do przeglądu i osobny commit:
 
 1. **Gotowe:** konfiguracja i pierwsza wersja responsywnego interfejsu.
 2. **Gotowe:** biblioteka z logowaniem, listą materiałów, przesyłaniem i usuwaniem plików przez API.
-3. Edytor playlist: wybór i kolejność materiałów, czasy emisji, zapis.
-4. Harmonogramy: formularze i reguły emisji.
-5. Integracja: ASP.NET Core i JWT; TanStack Query jest już przygotowany do obsługi danych serwera.
+3. **Gotowe:** edytor playlist z wyborem materiałów, ustalaniem kolejności i czasów emisji oraz zapisem w API.
+4. **Gotowe:** harmonogram z przypisaniem playlist do urządzeń i określaniem terminów emisji.
+5. **Gotowe:** pulpit korzystający z danych API i sygnałów Raspberry Pi.
 6. Testy integracyjne i obsługa błędów/synchronizacji; odtwarzanie offline po stronie agenta Raspberry Pi.
 
 Monitorowanie urządzeń, zdalne sterowanie i zarządzanie wieloma ekranami są rozszerzeniami z dokumentu projektowego. Nie są częścią pierwszego etapu. Backend (C#, ASP.NET Core, PostgreSQL) i agent (Python, mpv, SQLite) będą rozwijane niezależnie przez zespół.

@@ -1,35 +1,24 @@
 import { ArrowUpRight, FileImage, Film } from 'lucide-react'
-import { MediaArtwork } from '@/components/media-artwork'
-import type { MediaItem } from '@/types/content'
+import type { LibraryMedia } from '@/lib/media-api'
 
-type CardMedia = Pick<
-  MediaItem,
-  'name' | 'kind' | 'format' | 'size' | 'addedAt'
-> &
-  Partial<Pick<MediaItem, 'artwork'>>
-
-export function MediaCard<T extends CardMedia>({
+export function MediaCard({
   item,
   onSelect,
 }: {
-  item: T
-  onSelect: (item: T) => void
+  item: LibraryMedia
+  onSelect: (item: LibraryMedia) => void
 }) {
   const FileIcon = item.kind === 'video' ? Film : FileImage
   return (
     <button
       className="media-card"
       onClick={() => onSelect(item)}
-      aria-label={`${item.artwork ? 'Podgląd' : 'Szczegóły'}: ${item.name}`}
+      aria-label={`Szczegóły: ${item.name}`}
     >
       <div className="media-thumbnail">
-        {item.artwork ? (
-          <MediaArtwork kind={item.artwork} />
-        ) : (
-          <div className="media-artwork" aria-hidden="true">
-            <FileIcon size={17} />
-          </div>
-        )}
+        <div className="media-artwork" aria-hidden="true">
+          <FileIcon size={17} />
+        </div>
       </div>
       <div className="media-card-content">
         <strong>{item.name}</strong>
