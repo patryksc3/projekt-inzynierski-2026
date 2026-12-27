@@ -1,0 +1,6 @@
+# Wymagane pakiety systemowe (Debian / Ubuntu / Raspberry Pi OS):
+# sudo apt update && sudo apt install -y mpv libmpv-dev python3-venv python3-pip
+
+python-mpv
+requests
+psutil
